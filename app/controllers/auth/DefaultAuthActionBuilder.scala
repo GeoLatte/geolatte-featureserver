@@ -9,9 +9,5 @@ class DefaultAuthActionBuilder(requiredRights: Rights, parsers: PlayBodyParsers)
 
   override def parser: BodyParser[AnyContent] = parsers.anyContent
 
-  override def transform[A](request: Request[A]): Future[AuthRequestWithRights[A]] = {
-    Future.successful(new AuthRequestWithRights[A](request) {
-      override def rights: Rights = requiredRights
-    })
-  }
+  override def authorize(request: RequestHeader): Future[Unit] = Future.unit
 }
