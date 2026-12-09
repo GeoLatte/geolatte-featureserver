@@ -21,8 +21,14 @@ abstract class AuthActionBuilder(val requiredRights: Rights)(implicit val execut
 
   override protected def composeParser[A](bodyParser: BodyParser[A]): BodyParser[A] =
     BodyParser(s"authorized($bodyParser)") { request =>
-      val authorizedSink = authorize(request).map(_ => bodyParser(request).toSink)
-      Accumulator(Sink.futureSink(authorizedSink).mapMaterializedValue(_.flatten))
+      val authorized = authorize(request).map(_ => bodyParser(request))
+      // Accumulator.flatten, not Sink.futureSink: that sink starts at the first element of the body, so it
+      // fails every request without one (a GET). The materializer is the one that runs the request.
+      Accumulator(
+        Sink
+          .fromMaterializer((materializer, _) => Accumulator.flatten(authorized)(materializer).toSink)
+          .mapMaterializedValue(_.flatten)
+      )
     }
 
   // Every action of this builder parses its body through composeParser, so the request is authorized by now.
